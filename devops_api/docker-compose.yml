@@ -1,0 +1,159 @@
+# version: '3.8'  # Docker Compose v2에서는 불필요
+
+services:
+  loki:
+    image: grafana/loki:2.9.0
+    ports:
+      - "3100:3100"
+    command: -config.file=/mnt/config/loki-config.yml
+    volumes:
+      - ./loki-config.yml:/mnt/config/loki-config.yml
+      - ./data/loki:/tmp/loki
+    environment:
+      - TZ=Asia/Seoul
+    mem_limit: 512m
+    memswap_limit: 512m
+    mem_reservation: 256m
+    cpus: 1
+
+  promtail:
+    image: grafana/promtail:2.9.0
+    volumes:
+      - ./data/jenkins_home:/mnt/jenkins_home:ro
+      - ./promtail-config.yml:/mnt/config/promtail-config.yml
+      - ../example/fastapi-service/logs:/mnt/app_logs/fastapi-service:ro
+      - ../example/express-service/logs:/mnt/app_logs/express-service:ro
+      - ../example/springboot-service/logs:/mnt/app_logs/springboot-service:ro
+    command: -config.file=/mnt/config/promtail-config.yml
+    environment:
+      - TZ=Asia/Seoul
+    depends_on:
+      - loki
+    mem_limit: 256m
+    memswap_limit: 256m
+    mem_reservation: 128m
+    cpus: 0.5
+
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - jenkins
+    environment:
+      - TZ=Asia/Seoul
+    mem_limit: 256m
+    memswap_limit: 256m
+    mem_reservation: 128m
+    cpus: 0.5
+
+  jenkins:
+    build:
+      context: ./jenkins
+      dockerfile: Dockerfile
+    user: "root"
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      - ./data/jenkins_home:/var/jenkins_home
+    environment:
+      - JAVA_OPTS=-Djenkins.install.runSetupWizard=false
+      - TZ=Asia/Seoul
+    mem_limit: 2g
+    memswap_limit: 2g
+    mem_reservation: 1g
+    cpus: 2
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - ./data/qdrant_data:/qdrant/storage
+    environment:
+      - TZ=Asia/Seoul
+    mem_limit: 1g
+    memswap_limit: 1g
+    mem_reservation: 512m
+    cpus: 1
+
+  postgres:
+    image: postgres:latest
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./table.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    environment:
+      - TZ=Asia/Seoul
+    mem_limit: 1g
+    memswap_limit: 1g
+    mem_reservation: 512m
+    cpus: 1
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - ./data/redis:/data
+    environment:
+      - TZ=Asia/Seoul
+    mem_limit: 512m
+    memswap_limit: 512m
+    mem_reservation: 256m
+    cpus: 0.5
+
+  devops_api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env.ai
+    volumes:
+      - ./app:/code/app:ro
+      - ./local_repo:/code/local_repo
+    environment:
+      - TZ=Asia/Seoul
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - LOKI_URL=http://loki:3100
+      - LOCAL_REPO_PATH=/code/local_repo
+      - JENKINS_URL=http://jenkins:8080
+      - JENKINS_USER=admin
+      - JENKINS_TOKEN=${JENKINS_TOKEN:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+    depends_on:
+      - postgres
+      - redis
+      - qdrant
+      - loki
+      - jenkins
+    mem_limit: 1g
+    memswap_limit: 1g
+    mem_reservation: 512m
+    cpus: 1
+    restart: unless-stopped
+
+networks:
+  default:
+    name: devops_network
+    driver: bridge
+
+volumes:
+  postgres_data:

@@ -1,0 +1,104 @@
+# ============================================
+# Loki 설정 파일
+# ============================================
+# Loki는 Grafana Labs의 로그 집계 시스템으로
+# Prometheus와 유사한 라벨 기반의 로그 저장소입니다.
+
+# 인증 활성화 여부 (멀티테넌시 기능)
+# false: 인증 없이 단일 테넌트 모드로 실행 (개발/테스트 환경)
+# true: 테넌트 ID를 요구하는 멀티테넌트 모드 (프로덕션 환경)
+auth_enabled: false
+
+# HTTP 서버 설정
+server:
+  # Loki API가 수신 대기할 포트 번호
+  # Promtail과 Grafana가 이 포트로 연결합니다
+  http_listen_port: 3100
+
+# 로그 수집 및 처리 담당 컴포넌트
+ingester:
+  # Write-Ahead Log (WAL) 설정
+  # 데이터 손실 방지를 위한 로그 버퍼
+  wal:
+    enabled: true  # WAL 활성화 (재시작 시 데이터 복구 가능)
+    dir: /tmp/loki/wal  # WAL 파일 저장 디렉토리
+
+  # 인제스터 수명주기 관리
+  lifecycler:
+    address: 127.0.0.1  # 인제스터의 주소 (단일 노드 환경)
+
+    # 링 구조 설정 (분산 환경에서 인제스터 간 조정)
+    ring:
+      kvstore:
+        store: inmemory  # 키-값 저장소 타입 (inmemory: 메모리 내 저장)
+      replication_factor: 1  # 데이터 복제 개수 (1: 복제 없음, 단일 노드용)
+
+    final_sleep: 0s  # 종료 시 대기 시간 (0s: 즉시 종료)
+
+  # 청크(chunk) 관리 설정
+  chunk_idle_period: 5m  # 청크가 유휴 상태로 간주되는 시간 (5분간 쓰기 없으면 플러시)
+  chunk_retain_period: 1m  # 청크를 메모리에 유지하는 시간 (플러시 후 1분간 보관)
+  max_transfer_retries: 0  # 청크 전송 재시도 횟수 (0: 재시도 없음)
+
+# 스키마 설정 (인덱스 및 청크 저장 방식)
+schema_config:
+  configs:
+    - from: 2020-10-24  # 스키마 적용 시작 날짜
+      store: boltdb-shipper  # 인덱스 저장소 타입 (boltdb-shipper: 로컬 파일 기반)
+      object_store: filesystem  # 청크 저장소 타입 (filesystem: 로컬 파일시스템)
+      schema: v11  # 스키마 버전 (v11: 현재 권장 버전)
+
+      # 인덱스 설정
+      index:
+        prefix: index_  # 인덱스 파일 이름 접두사
+        period: 24h  # 인덱스 생성 주기 (24시간마다 새 인덱스 생성)
+
+# 저장소 상세 설정
+storage_config:
+  # BoltDB Shipper 설정 (인덱스 저장)
+  boltdb_shipper:
+    active_index_directory: /tmp/loki/boltdb-shipper-active  # 활성 인덱스 저장 디렉토리
+    cache_location: /tmp/loki/boltdb-shipper-cache  # 인덱스 캐시 디렉토리
+    cache_ttl: 24h  # 캐시 유지 시간 (24시간)
+    shared_store: filesystem  # 공유 저장소 타입
+
+  # 파일시스템 저장소 설정 (청크 저장)
+  filesystem:
+    directory: /tmp/loki/chunks  # 로그 청크 저장 디렉토리
+
+# 압축기 설정 (오래된 인덱스 파일 최적화)
+compactor:
+  working_directory: /tmp/loki/boltdb-shipper-compactor  # 압축 작업 디렉토리
+  shared_store: filesystem  # 공유 저장소 타입
+
+# 제한 설정 (리소스 보호 및 데이터 품질 관리)
+limits_config:
+  reject_old_samples: true  # 오래된 샘플 거부 여부
+  reject_old_samples_max_age: 168h  # 샘플 최대 허용 기간 (168시간 = 7일)
+
+# 청크 저장소 설정
+chunk_store_config:
+  max_look_back_period: 0s  # 쿼리 시 과거 조회 제한 (0s: 제한 없음)
+
+# 테이블 관리자 설정 (데이터 보존 정책)
+table_manager:
+  retention_deletes_enabled: false  # 보존 기간 기반 삭제 활성화 여부 (false: 삭제 안 함)
+  retention_period: 0s  # 데이터 보존 기간 (0s: 무제한 보관)
+
+# 규칙 평가 엔진 설정 (알림 규칙 처리)
+ruler:
+  # 규칙 저장소 설정
+  storage:
+    type: local  # 저장소 타입 (local: 로컬 파일시스템)
+    local:
+      directory: /tmp/loki/rules  # 규칙 파일 저장 디렉토리
+
+  rule_path: /tmp/loki/rules-temp  # 임시 규칙 파일 경로
+  alertmanager_url: http://localhost:9093  # Alertmanager 연동 URL (알림 전송용)
+
+  # 규칙 평가를 위한 링 설정
+  ring:
+    kvstore:
+      store: inmemory  # 키-값 저장소 타입
+
+  enable_api: true  # Ruler API 활성화 (규칙 관리 REST API)

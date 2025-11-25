@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+openai
+requests
+python-dotenv
+psycopg2-binary
+qdrant-client
+sqlalchemy
+gitpython
+pydantic[email]
+redis
+apscheduler
+httpx
+tavily-python

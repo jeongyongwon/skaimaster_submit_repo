@@ -1,0 +1,169 @@
+# ===============================================
+# Promtail 서버 기본 설정
+# ===============================================
+server:
+  # Promtail의 웹 인터페이스 및 API 포트
+  http_listen_port: 9080
+  # gRPC 포트 (사용하지 않으므로 0으로 비활성화)
+  grpc_listen_port: 0
+
+# ===============================================
+# 로그 읽은 위치 저장 설정
+# ===============================================
+positions:
+  # Promtail이 각 로그 파일을 어디까지 읽었는지 기록하는 파일의 경로입니다.
+  # Promtail 재시작 시 중복 수집을 방지합니다.
+  filename: /tmp/positions.yaml
+
+# ===============================================
+# 로그를 전송할 Loki 서버 정보
+# ===============================================
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+# ===============================================
+# 로그 수집 대상 및 방법 설정 (핵심)
+# ===============================================
+scrape_configs:
+# --- Jenkins Job 로그 수집 (일반 텍스트 형식) ---
+- job_name: jenkins
+  static_configs:
+  - targets:
+      - localhost
+    labels:
+      component: jenkins
+      __path__: /mnt/jenkins_home/jobs/*/builds/*/log
+
+  pipeline_stages:
+    # 파일 경로에서 job_name과 build_number 추출
+    - regex:
+        source: filename
+        expression: '^/mnt/jenkins_home/jobs/(?P<job_name>[^/]+)/builds/(?P<build_number>\d+)/log$'
+
+    # 라벨 추가 (파일 경로에서 추출한 정보)
+    - labels:
+        job_name:
+        build_number:
+
+# --- 애플리케이션 JSON 로그 수집 (통합 로그 포맷) ---
+# FastAPI, Spring Boot, Express.js 등의 JSON 로그를 수집합니다.
+# ERROR, WARN 레벨만 필터링하여 수집합니다.
+- job_name: fastapi-application-logs
+  static_configs:
+  - targets:
+      - localhost
+    labels:
+      component: app
+      service: fastapi-service
+      __path__: /mnt/app_logs/fastapi-service/*.log
+
+  pipeline_stages:
+    # JSON 로그 파싱
+    - json:
+        expressions:
+          timestamp: timestamp
+          level: level
+          service: service
+          environment: environment
+          host: host
+          message: message
+          trace_id: trace_id
+          span_id: span_id
+          request_id: request_id
+
+    # 타임스탬프 설정 (ISO 8601 UTC 형식)
+    - timestamp:
+        source: timestamp
+        format: RFC3339
+
+    # 라벨 추가 (카디널리티가 낮은 필드만)
+    - labels:
+        level:
+        service:
+        environment:
+        component:
+
+    # ERROR, WARN 레벨이 아닌 로그는 제외
+    - match:
+        selector: '{level!~"ERROR|WARN|WARNING"}'
+        stages:
+          - drop:
+              expression: ".*"
+
+- job_name: express-application-logs
+  static_configs:
+  - targets:
+      - localhost
+    labels:
+      component: app
+      service: express-service
+      __path__: /mnt/app_logs/express-service/*.log
+
+  pipeline_stages:
+    - json:
+        expressions:
+          timestamp: timestamp
+          level: level
+          service: service
+          environment: environment
+          host: host
+          message: message
+          trace_id: trace_id
+          span_id: span_id
+          request_id: request_id
+
+    - timestamp:
+        source: timestamp
+        format: RFC3339
+
+    - labels:
+        level:
+        service:
+        environment:
+        component:
+
+    - match:
+        selector: '{level!~"ERROR|WARN|WARNING|error|warn"}'
+        stages:
+          - drop:
+              expression: ".*"
+
+- job_name: springboot-application-logs
+  static_configs:
+  - targets:
+      - localhost
+    labels:
+      component: app
+      service: springboot-service
+      __path__: /mnt/app_logs/springboot-service/*.log
+
+  pipeline_stages:
+    - json:
+        expressions:
+          timestamp: timestamp
+          level: level
+          service: service
+          environment: environment
+          host: host
+          message: message
+          trace_id: trace_id
+          span_id: span_id
+          request_id: request_id
+          logger_name: logger_name
+          thread_name: thread_name
+
+    - timestamp:
+        source: timestamp
+        format: RFC3339
+
+    - labels:
+        level:
+        service:
+        environment:
+        component:
+
+    - match:
+        selector: '{level!~"ERROR|WARN|WARNING"}'
+        stages:
+          - drop:
+              expression: ".*"

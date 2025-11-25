@@ -1,0 +1,154 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.pyc
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# PyInstaller
+#  Usually these files are written by a python script from a template
+#  before PyInstaller builds the exe, so as to inject date/other infos into it.
+*.manifest
+*.spec
+
+# Installer logs
+install.log
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+.hypothesis/
+
+# Translations
+*.mo
+*.pot
+
+# Django stuff:
+*.log
+local_settings.py
+db.sqlite3
+
+# Flask stuff:
+instance/
+.webassets-cache
+
+# Scrapy stuff:
+.scrapy
+
+# Sphinx documentation
+docs/_build/
+
+# PyBuilder
+target/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# Environments
+.venv
+venv/
+ENV/
+env/
+
+# Docker
+docker-compose.override.yml
+
+# Project-specific
+jenkins_home/
+data/
+
+# ===============================================
+# Example Projects (FastAPI, Spring Boot, Express.js)
+# ===============================================
+
+# Node.js (Express.js)
+example/express-service/node_modules/
+# example/express-service/package-lock.json  # package-lock.json은 CI/CD를 위해 필요
+example/express-service/yarn.lock
+example/express-service/logs/
+example/express-service/dist/
+example/express-service/.npm
+example/express-service/.eslintcache
+example/express-service/.node_repl_history
+example/express-service/*.tgz
+example/express-service/coverage/
+example/express-service/.nyc_output/
+
+# Java/Spring Boot
+example/springboot-service/target/
+example/springboot-service/.gradle/
+example/springboot-service/build/
+example/springboot-service/*.iml
+example/springboot-service/*.iws
+example/springboot-service/*.ipr
+example/springboot-service/.classpath
+example/springboot-service/.project
+example/springboot-service/.settings/
+example/springboot-service/bin/
+example/springboot-service/*.db
+example/springboot-service/*.trace.db
+example/springboot-service/hs_err_pid*
+example/springboot-service/application-local.yml
+example/springboot-service/application-local.properties
+
+# Python (FastAPI)
+example/fastapi-service/__pycache__/
+example/fastapi-service/*.py[cod]
+example/fastapi-service/*$py.class
+example/fastapi-service/venv/
+example/fastapi-service/env/
+example/fastapi-service/.venv/
+example/fastapi-service/ENV/
+example/fastapi-service/logs/
+example/fastapi-service/.pytest_cache/
+example/fastapi-service/.mypy_cache/
+example/fastapi-service/htmlcov/
+example/fastapi-service/.tox/
+example/fastapi-service/dist/
+example/fastapi-service/build/
+example/fastapi-service/*.egg-info/
+
+# Example project common
+example/logs/
+example/data/
+example/volumes/
+example/grafana-data/
+example/loki-data/
+example/positions.yaml
+example/.env.local
+example/.env.*.local
+
+# IDE (모든 프로젝트 공통)
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+local_repo/
